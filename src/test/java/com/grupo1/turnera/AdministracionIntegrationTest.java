@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -138,6 +139,38 @@ class AdministracionIntegrationTest {
                         "select d from Doctor d where d.matriculaNacional = 'MN-456'", Doctor.class)
                 .getSingleResult();
         assertThat(guardado.getEmail()).isEqualTo("dr.gomez@turnera.com");
+    }
+
+    @Test
+    void altaDeMedicoValidaDniYTelefonoComoElRegistroDePacientes() throws Exception {
+        String doctor = """
+                {
+                  "dni":"%s", "telefono":%s, "nombre":"Dra.", "apellido":"Formato",
+                  "email":"dra.formato@turnera.com", "password":"ClaveDoctor123",
+                  "matriculaNacional":"MN-789", "especialidadId":%d
+                }
+                """;
+        mockMvc.perform(post("/api/admin/doctores")
+                        .header("Authorization", bearer(administrador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(doctor.formatted("1", "\"abc\"", especialidadId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.dni").value("El DNI debe tener 7 u 8 dígitos numéricos"))
+                .andExpect(jsonPath("$.fieldErrors.telefono")
+                        .value("El teléfono debe tener entre 6 y 20 dígitos numéricos"));
+
+        mockMvc.perform(post("/api/admin/doctores")
+                        .header("Authorization", bearer(administrador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(doctor.formatted("ABC12345", "null", especialidadId)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.dni").exists());
+
+        mockMvc.perform(post("/api/admin/doctores")
+                        .header("Authorization", bearer(administrador))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(doctor.formatted("1234567", "\"1144556677\"", especialidadId)))
+                .andExpect(status().isCreated());
     }
 
     @Test

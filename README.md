@@ -51,7 +51,7 @@ URL base local: `http://localhost:8080`
 | `GET` | `/api/doctores` | Lista médicos activos y permite combinar filtros. | Query opcional: `especialidadId`, `nombre` | `200`, `400` |
 | `POST` | `/api/pacientes` | Registra un paciente con rol `PACIENTE`. | Datos personales, contacto y cobertura | `201`, `400`, `409` |
 | `POST` | `/api/admin/especialidades` | Crea una especialidad. Requiere `ADMIN`. | Nombre y descripción | `201`, `400`, `401`, `403`, `409` |
-| `POST` | `/api/admin/doctores` | Crea un médico asociado a una especialidad. Requiere `ADMIN`. | Datos personales, matrícula y especialidad | `201`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/api/admin/doctores` | Crea un médico asociado a una especialidad. Requiere `ADMIN`. DNI de 7 u 8 dígitos y teléfono opcional de 6 a 20 dígitos, como en el registro de pacientes. | Datos personales, matrícula y especialidad | `201`, `400`, `401`, `403`, `404`, `409` |
 | `PUT` | `/api/admin/doctores/{id}/horarios` | Reemplaza la agenda completa del médico. Requiere `ADMIN`. | Lista de franjas | `200`, `400`, `401`, `403`, `404` |
 | `GET` | `/api/especialidades` | Consulta el catálogo público. | Sin cuerpo | `200` con `List<EspecialidadResponse>` |
 | `GET` | `/api/turnos/disponibles` | Calcula slots desde la agenda y excluye reservas activas. | Query opcional: `doctorId`, `fecha` (`YYYY-MM-DD`) | `200` con `List<TurnoDisponibleResponse>`, `400`, `500` |
@@ -372,7 +372,7 @@ $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($jwtBytes)
 $rng.Dispose()
 $env:JWT_SECRET = [Convert]::ToBase64String($jwtBytes)
-$env:JWT_EXPIRATION = "3600000"
+$env:JWT_EXPIRATION = "3600000"  # opcional: es el valor por defecto
 .\mvnw.cmd spring-boot:run
 ```
 

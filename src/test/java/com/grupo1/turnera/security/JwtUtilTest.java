@@ -7,6 +7,7 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -60,5 +61,20 @@ class JwtUtilTest {
         assertThatThrownBy(() -> new JwtUtil("Y2xh dmU=", 3600000)).isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> new JwtUtil(SECRET, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new JwtUtil("Y2xhdmU=", 3600000)).isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void sinJwtExpirationUsaUnaHoraPorDefecto() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(JwtUtil.class)
+                .withPropertyValues("jwt.secret=" + SECRET)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var user = Paciente.builder().id(1L).email("p@example.test").rol(Rol.PACIENTE).build();
+                    var util = context.getBean(JwtUtil.class);
+                    var claims = util.validateToken(util.generateToken(user));
+                    assertThat(claims.getExpiration().getTime() - claims.getIssuedAt().getTime())
+                            .isEqualTo(JwtUtil.DEFAULT_EXPIRATION_MS);
+                });
     }
 }

@@ -18,12 +18,15 @@ import java.util.List;
 
 @Component
 public class JwtUtil {
+    /** Una hora: el valor por defecto de JWT_EXPIRATION que documenta el README. */
+    public static final long DEFAULT_EXPIRATION_MS = 3_600_000L;
+
     private final SecretKey key;
     private final JwtParser parser;
     private final long expiration;
 
     public JwtUtil(@Value("${jwt.secret}") String secret,
-                   @Value("${jwt.expiration}") long expiration) {
+                   @Value("${jwt.expiration:" + DEFAULT_EXPIRATION_MS + "}") long expiration) {
         if (secret == null || secret.isBlank() || expiration < 1000) {
             throw new IllegalArgumentException("Configurar jwt.secret en Base64 y jwt.expiration >= 1000 ms");
         }

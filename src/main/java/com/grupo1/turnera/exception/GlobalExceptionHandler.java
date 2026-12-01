@@ -16,6 +16,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.slf4j.Logger;
@@ -331,6 +332,27 @@ public ResponseEntity<ApiErrorResponse> handleNoResourceFound(
                 request.getRequestURI(),
                 Map.of()
         );
+    }
+
+
+    // =========================================================
+    // CLIENTE DESCONECTADO
+    // =========================================================
+
+    /**
+     * El cliente cortó la conexión antes de recibir la respuesta (por ejemplo, el front
+     * cancela con AbortController una búsqueda que ya no necesita). No es un error del
+     * servidor y no hay a quién responder: se registra en DEBUG y no se escribe cuerpo,
+     * igual que hace ResponseEntityExceptionHandler de Spring.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public ResponseEntity<Void> handleClienteDesconectado(
+            AsyncRequestNotUsableException exception,
+            HttpServletRequest request
+    ) {
+
+        log.debug("El cliente cortó la conexión en {}: {}", request.getRequestURI(), exception.getMessage());
+        return null;
     }
 
 
