@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.ExceptionHandlerMethodResolver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -62,5 +64,20 @@ class GlobalExceptionHandlerTest {
                         "password",
                         "secreto"
                 );
+    }
+
+    @Test
+    void clienteDesconectadoNoSeTrataComoErrorInterno() {
+        var desconexion = new AsyncRequestNotUsableException("ServletResponse failed to flushBuffer: Broken pipe");
+
+        // Spring elige este manejador y no el genérico de Exception (500).
+        var elegido = new ExceptionHandlerMethodResolver(GlobalExceptionHandler.class)
+                .resolveMethodByThrowable(desconexion);
+        assertThat(elegido).isNotNull();
+        assertThat(elegido.getName()).isEqualTo("handleClienteDesconectado");
+
+        HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getRequestURI()).thenReturn("/api/doctores");
+        assertThat(handler.handleClienteDesconectado(desconexion, request)).isNull();
     }
 }
