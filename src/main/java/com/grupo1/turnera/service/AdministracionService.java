@@ -9,6 +9,7 @@ import com.grupo1.turnera.dto.especialidad.EspecialidadCreateRequest;
 import com.grupo1.turnera.dto.especialidad.EspecialidadResponse;
 import com.grupo1.turnera.exception.AgendaInvalidaException;
 import com.grupo1.turnera.exception.RecursoNoEncontradoException;
+import com.grupo1.turnera.model.BaseUsuario;
 import com.grupo1.turnera.model.Doctor;
 import com.grupo1.turnera.model.HorarioAtencion;
 import com.grupo1.turnera.repository.DoctorRepository;
@@ -58,8 +59,8 @@ public class AdministracionService {
     }
 
     @Transactional
-    public void darDeBajaDoctor(Long id) {
-        doctorService.darDeBaja(id);
+    public void darDeBajaDoctor(Long id, BaseUsuario actor) {
+        doctorService.darDeBaja(id, actor);
     }
 
     @Transactional

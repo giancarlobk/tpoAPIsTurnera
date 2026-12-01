@@ -28,6 +28,7 @@ public class PacienteService {
     private final EmailUnicidadService emailUnicidadService;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicyValidator passwordPolicyValidator;
+    private final TurnoService turnoService;
 
     @Transactional
     public PacienteResponse registrarPaciente(PacienteCreateRequest request) {
@@ -105,14 +106,16 @@ public class PacienteService {
     }
 
     /**
-     * Baja lógica: el paciente conserva sus turnos e historia clínica, pero
-     * ya no puede iniciar sesión ni usar la sesión que tenía abierta.
+     * Baja lógica: el paciente conserva su historial de turnos e historia clínica, pero
+     * ya no puede iniciar sesión ni usar la sesión que tenía abierta. Sus turnos que
+     * todavía no empezaron se cancelan (CANCELADO_PACIENTE) y esos horarios quedan libres.
      */
     @Transactional
     public void darDeBaja(Long id, BaseUsuario actor) {
         Paciente paciente = pacienteAutorizado(id, actor);
         paciente.setActivo(false);
         pacienteRepository.save(paciente);
+        turnoService.cancelarTurnosFuturosDePaciente(id, actor);
     }
 
     /**

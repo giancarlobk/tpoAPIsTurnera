@@ -53,11 +53,11 @@ URL base local: `http://localhost:8080`
 | `POST` | `/api/admin/especialidades` | Crea una especialidad. Requiere `ADMIN`. | Nombre y descripción | `201`, `400`, `401`, `403`, `409` |
 | `POST` | `/api/admin/doctores` | Crea un médico asociado a una especialidad. Requiere `ADMIN`. DNI de 7 u 8 dígitos y teléfono opcional de 6 a 20 dígitos, como en el registro de pacientes. | Datos personales, matrícula y especialidad | `201`, `400`, `401`, `403`, `404`, `409` |
 | `PUT` | `/api/admin/doctores/{id}` | Edita un médico (no DNI, email ni contraseña). Requiere `ADMIN`. | Nombre, apellido, teléfono, matrícula, especialidad, foto y descripción | `200`, `400`, `401`, `403`, `404`, `409` |
-| `DELETE` | `/api/admin/doctores/{id}` | Baja lógica (`activo = false`): conserva sus turnos, pero no aparece en la búsqueda ni en la disponibilidad y no puede iniciar sesión. Requiere `ADMIN`. | Sin cuerpo | `204`, `401`, `403`, `404` |
+| `DELETE` | `/api/admin/doctores/{id}` | Baja lógica (`activo = false`): no aparece en la búsqueda ni en la disponibilidad y no puede iniciar sesión. Sus turnos que todavía no empezaron pasan a `CANCELADO_MEDICO`. Requiere `ADMIN`. | Sin cuerpo | `204`, `401`, `403`, `404` |
 | `PUT` | `/api/admin/especialidades/{id}` | Edita nombre y descripción. Requiere `ADMIN`. | Nombre y descripción | `200`, `400`, `401`, `403`, `404`, `409` |
 | `DELETE` | `/api/admin/especialidades/{id}` | Borra la especialidad; `409` si tiene médicos asignados, aunque estén dados de baja. Requiere `ADMIN`. | Sin cuerpo | `204`, `401`, `403`, `404`, `409` |
 | `PUT` | `/api/pacientes/{id}` | Edita los datos del paciente (no DNI, email ni contraseña). El propio paciente o `ADMIN`. | Nombre, apellido, teléfono, fecha de nacimiento y cobertura | `200`, `400`, `401`, `403`, `404`, `409` |
-| `DELETE` | `/api/pacientes/{id}` | Baja lógica del paciente: conserva sus turnos y ya no puede iniciar sesión. El propio paciente o `ADMIN`. | Sin cuerpo | `204`, `401`, `403`, `404` |
+| `DELETE` | `/api/pacientes/{id}` | Baja lógica del paciente: ya no puede iniciar sesión. Sus turnos que todavía no empezaron pasan a `CANCELADO_PACIENTE` y esos horarios quedan libres. El propio paciente o `ADMIN`. | Sin cuerpo | `204`, `401`, `403`, `404` |
 | `PUT` | `/api/admin/doctores/{id}/horarios` | Reemplaza la agenda completa del médico. Requiere `ADMIN`. | Lista de franjas | `200`, `400`, `401`, `403`, `404` |
 | `GET` | `/api/especialidades` | Consulta el catálogo público. | Sin cuerpo | `200` con `List<EspecialidadResponse>` |
 | `GET` | `/api/turnos/disponibles` | Calcula slots desde la agenda y excluye reservas activas. | Query opcional: `doctorId`, `fecha` (`YYYY-MM-DD`) | `200` con `List<TurnoDisponibleResponse>`, `400`, `500` |

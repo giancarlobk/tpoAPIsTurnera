@@ -179,6 +179,49 @@ public class TurnoService {
         return TurnoResponse.fromEntity(turnoRepository.saveAndFlush(turno));
     }
 
+    /**
+     * Al dar de baja a un médico, cancela sus turnos que todavía no empezaron
+     * (CANCELADO_MEDICO). Los turnos en curso o terminados no se tocan.
+     * Devuelve cuántos turnos se cancelaron.
+     */
+    @Transactional
+    public int cancelarTurnosFuturosDeDoctor(Long doctorId, BaseUsuario actor) {
+        List<Turno> turnos = turnoRepository.findByDoctorIdAndEstadoInAndFechaHoraInicioAfter(
+                doctorId, ESTADOS_CANCELABLES, LocalDateTime.now(clock));
+        turnos.forEach(turno -> cancelarPorBaja(turno, EstadoTurno.CANCELADO_MEDICO, actor,
+                "Cancelado automáticamente: el médico fue dado de baja"));
+        return turnos.size();
+    }
+
+    /**
+     * Al dar de baja a un paciente, cancela sus turnos que todavía no empezaron
+     * (CANCELADO_PACIENTE) y libera esos horarios para otros pacientes.
+     * Devuelve cuántos turnos se cancelaron.
+     */
+    @Transactional
+    public int cancelarTurnosFuturosDePaciente(Long pacienteId, BaseUsuario actor) {
+        List<Turno> turnos = turnoRepository.findByPacienteIdAndEstadoInAndFechaHoraInicioAfter(
+                pacienteId, ESTADOS_CANCELABLES, LocalDateTime.now(clock));
+        turnos.forEach(turno -> cancelarPorBaja(turno, EstadoTurno.CANCELADO_PACIENTE, actor,
+                "Cancelado automáticamente: el paciente fue dado de baja"));
+        return turnos.size();
+    }
+
+    private static final List<EstadoTurno> ESTADOS_CANCELABLES =
+            List.of(EstadoTurno.RESERVADO, EstadoTurno.CONFIRMADO);
+
+    // Misma forma que una cancelación manual: libera el horario y deja el cambio en el historial.
+    private void cancelarPorBaja(Turno turno, EstadoTurno estadoNuevo, BaseUsuario actor, String motivo) {
+        EstadoTurno estadoAnterior = turno.getEstado();
+        turno.setEstado(estadoNuevo);
+        turno.setOcupacionActiva(null);
+        turno.getHistorialEstados().add(HistorialEstadoTurno.builder()
+                .turno(turno).estadoAnterior(estadoAnterior).estadoNuevo(estadoNuevo)
+                .fechaCambio(LocalDateTime.now(clock)).usuarioIdModificador(actor.getId())
+                .rolUsuarioModificador(actor.getRol()).motivo(motivo).build());
+        turnoRepository.save(turno);
+    }
+
     private boolean transicionPermitida(EstadoTurno anterior, EstadoTurno nuevo) {
         return switch (anterior) {
             case RESERVADO -> nuevo == EstadoTurno.CONFIRMADO

@@ -74,7 +74,8 @@ public class PacienteController {
 
     @DeleteMapping("/{pacienteId}")
     @Operation(summary = "Dar de baja paciente",
-            description = "Baja lógica (activo = false): conserva sus turnos, pero ya no puede iniciar sesión. "
+            description = "Baja lógica (activo = false): ya no puede iniciar sesión. Sus turnos que todavía no "
+                    + "empezaron pasan a CANCELADO_PACIENTE y esos horarios quedan libres. "
                     + "Lo puede hacer el propio paciente o un ADMIN.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Paciente dado de baja"),

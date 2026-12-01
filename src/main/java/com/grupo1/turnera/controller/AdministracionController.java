@@ -8,6 +8,7 @@ import com.grupo1.turnera.dto.doctor.DoctorSummaryResponse;
 import com.grupo1.turnera.dto.especialidad.EspecialidadCreateRequest;
 import com.grupo1.turnera.dto.especialidad.EspecialidadResponse;
 import com.grupo1.turnera.exception.ApiErrorResponse;
+import com.grupo1.turnera.model.BaseUsuario;
 import com.grupo1.turnera.service.AdministracionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -93,13 +95,15 @@ public class AdministracionController {
 
     @DeleteMapping("/doctores/{doctorId}")
     @Operation(summary = "Dar de baja médico",
-            description = "Baja lógica (activo = false): conserva sus turnos, pero deja de aparecer en la búsqueda "
-                    + "y en la disponibilidad y no puede iniciar sesión. Requiere rol ADMIN.")
+            description = "Baja lógica (activo = false): deja de aparecer en la búsqueda y en la disponibilidad "
+                    + "y no puede iniciar sesión. Sus turnos que todavía no empezaron pasan a CANCELADO_MEDICO; "
+                    + "el resto queda como historial. Requiere rol ADMIN.")
     @ApiResponse(responseCode = "204", description = "Médico dado de baja")
     @ApiResponse(responseCode = "404", description = "Médico inexistente",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ApiErrorResponse.class)))
-    public ResponseEntity<Void> darDeBajaDoctor(@PathVariable Long doctorId) {
-        administracionService.darDeBajaDoctor(doctorId);
+    public ResponseEntity<Void> darDeBajaDoctor(@PathVariable Long doctorId,
+                                                @AuthenticationPrincipal BaseUsuario actor) {
+        administracionService.darDeBajaDoctor(doctorId, actor);
         return ResponseEntity.noContent().build();
     }
 

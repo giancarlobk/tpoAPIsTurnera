@@ -7,6 +7,7 @@ import com.grupo1.turnera.exception.DniDuplicadoException;
 import com.grupo1.turnera.exception.MatriculaDuplicadaException;
 import com.grupo1.turnera.exception.RecursoNoEncontradoException;
 import com.grupo1.turnera.exception.TelefonoDuplicadoException;
+import com.grupo1.turnera.model.BaseUsuario;
 import com.grupo1.turnera.model.Doctor;
 import com.grupo1.turnera.model.Especialidad;
 import com.grupo1.turnera.model.enums.Rol;
@@ -29,6 +30,7 @@ public class DoctorService {
     private final PasswordEncoder passwordEncoder;
     private final EmailUnicidadService emailUnicidadService;
     private final PasswordPolicyValidator passwordPolicyValidator;
+    private final TurnoService turnoService;
 
     @Transactional(readOnly = true)
     public List<DoctorSummaryResponse> buscar(Long especialidadId, String nombre) {
@@ -196,14 +198,16 @@ private DoctorSummaryResponse crear(
     /**
      * Baja lógica: el médico tiene turnos asociados, así que no se borra.
      * Al quedar inactivo deja de aparecer en la búsqueda y en la disponibilidad,
-     * y no puede iniciar sesión. Repetir la baja no cambia nada.
+     * y no puede iniciar sesión. Sus turnos que todavía no empezaron se cancelan
+     * (CANCELADO_MEDICO). Repetir la baja no cambia nada.
      */
     @Transactional
-    public void darDeBaja(Long id) {
+    public void darDeBaja(Long id, BaseUsuario actor) {
         Doctor doctor = doctorRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Médico", id));
         doctor.setActivo(false);
         doctorRepository.save(doctor);
+        turnoService.cancelarTurnosFuturosDeDoctor(id, actor);
     }
 
     private String normalizar(String valor) {

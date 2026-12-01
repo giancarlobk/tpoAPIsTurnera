@@ -4,10 +4,14 @@ import com.grupo1.turnera.model.Administrador;
 import com.grupo1.turnera.model.BaseUsuario;
 import com.grupo1.turnera.model.Doctor;
 import com.grupo1.turnera.model.Especialidad;
+import com.grupo1.turnera.model.HistorialEstadoTurno;
 import com.grupo1.turnera.model.HorarioAtencion;
 import com.grupo1.turnera.model.Paciente;
+import com.grupo1.turnera.model.Turno;
 import com.grupo1.turnera.model.enums.DiaSemana;
+import com.grupo1.turnera.model.enums.EstadoTurno;
 import com.grupo1.turnera.model.enums.Rol;
+import com.grupo1.turnera.repository.TurnoRepository;
 import com.grupo1.turnera.security.JwtUtil;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +25,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +55,10 @@ class EdicionYBajaIntegrationTest {
     private EntityManager entityManager;
     @Autowired
     private JwtUtil jwtUtil;
+    @Autowired
+    private Clock clock;
+    @Autowired
+    private TurnoRepository turnoRepository;
 
     private Especialidad cardiologia;
     private Especialidad pediatria;
@@ -422,6 +432,120 @@ class EdicionYBajaIntegrationTest {
             mockMvc.perform(delete("/api/pacientes/{id}", otroPaciente.getId())
                             .header("Authorization", bearer(admin)))
                     .andExpect(status().isNoContent());
+        }
+    }
+
+    @Nested
+    class BajaCancelaTurnosFuturos {
+
+        private LocalDateTime ahora;
+
+        @BeforeEach
+        void setUpReloj() {
+            ahora = LocalDateTime.now(clock).withSecond(0).withNano(0);
+        }
+
+        @Test
+        void bajaDeMedicoCancelaSoloSusTurnosQueTodaviaNoEmpezaron() throws Exception {
+            Turno futuroReservado = turno(doctor, paciente, ahora.plusDays(2), EstadoTurno.RESERVADO);
+            Turno futuroConfirmado = turno(doctor, otroPaciente, ahora.plusDays(3), EstadoTurno.CONFIRMADO);
+            Turno enCurso = turno(doctor, paciente, ahora.minusMinutes(10), EstadoTurno.CONFIRMADO);
+            Turno pasado = turno(doctor, paciente, ahora.minusDays(5), EstadoTurno.ATENDIDO);
+            Turno yaCancelado = turno(doctor, paciente, ahora.plusDays(4), EstadoTurno.CANCELADO_PACIENTE);
+            Turno deOtroMedico = turno(otroDoctor, paciente, ahora.plusDays(2), EstadoTurno.RESERVADO);
+            entityManager.flush();
+
+            mockMvc.perform(delete("/api/admin/doctores/{id}", doctor.getId())
+                            .header("Authorization", bearer(admin)))
+                    .andExpect(status().isNoContent());
+            entityManager.flush();
+            entityManager.clear();
+
+            java.util.Map<Turno, EstadoTurno> estadoOriginal = java.util.Map.of(
+                    futuroReservado, EstadoTurno.RESERVADO, futuroConfirmado, EstadoTurno.CONFIRMADO);
+            for (Turno cancelado : estadoOriginal.keySet()) {
+                Turno recargado = recargar(cancelado);
+                assertThat(recargado.getEstado()).isEqualTo(EstadoTurno.CANCELADO_MEDICO);
+                assertThat(recargado.getOcupacionActiva()).isNull();
+                HistorialEstadoTurno cambio = ultimoCambio(recargado);
+                assertThat(cambio.getEstadoAnterior()).isEqualTo(estadoOriginal.get(cancelado));
+                assertThat(cambio.getEstadoNuevo()).isEqualTo(EstadoTurno.CANCELADO_MEDICO);
+                assertThat(cambio.getUsuarioIdModificador()).isEqualTo(admin.getId());
+                assertThat(cambio.getRolUsuarioModificador()).isEqualTo(Rol.ADMIN);
+                assertThat(cambio.getMotivo()).contains("médico fue dado de baja");
+            }
+            assertThat(recargar(enCurso).getEstado()).isEqualTo(EstadoTurno.CONFIRMADO);
+            assertThat(recargar(pasado).getEstado()).isEqualTo(EstadoTurno.ATENDIDO);
+            assertThat(recargar(yaCancelado).getEstado()).isEqualTo(EstadoTurno.CANCELADO_PACIENTE);
+            assertThat(recargar(yaCancelado).getHistorialEstados()).isEmpty();
+            assertThat(recargar(deOtroMedico).getEstado()).isEqualTo(EstadoTurno.RESERVADO);
+        }
+
+        @Test
+        void bajaDePacienteCancelaSusTurnosFuturosYLiberaLosHorarios() throws Exception {
+            Turno futuro = turno(doctor, paciente, ahora.plusDays(2), EstadoTurno.RESERVADO);
+            Turno pasado = turno(doctor, paciente, ahora.minusDays(5), EstadoTurno.AUSENTE);
+            Turno deOtroPaciente = turno(doctor, otroPaciente, ahora.plusDays(3), EstadoTurno.CONFIRMADO);
+            entityManager.flush();
+
+            mockMvc.perform(delete("/api/pacientes/{id}", paciente.getId())
+                            .header("Authorization", bearer(paciente)))
+                    .andExpect(status().isNoContent());
+            entityManager.flush();
+            entityManager.clear();
+
+            Turno cancelado = recargar(futuro);
+            assertThat(cancelado.getEstado()).isEqualTo(EstadoTurno.CANCELADO_PACIENTE);
+            assertThat(cancelado.getOcupacionActiva()).isNull();
+            HistorialEstadoTurno cambio = ultimoCambio(cancelado);
+            assertThat(cambio.getUsuarioIdModificador()).isEqualTo(paciente.getId());
+            assertThat(cambio.getRolUsuarioModificador()).isEqualTo(Rol.PACIENTE);
+            assertThat(cambio.getMotivo()).contains("paciente fue dado de baja");
+
+            assertThat(recargar(pasado).getEstado()).isEqualTo(EstadoTurno.AUSENTE);
+            assertThat(recargar(deOtroPaciente).getEstado()).isEqualTo(EstadoTurno.CONFIRMADO);
+
+            // El horario liberado se puede volver a ocupar sin chocar con el índice único.
+            entityManager.persist(Turno.builder()
+                    .doctor(entityManager.find(Doctor.class, doctor.getId()))
+                    .paciente(entityManager.find(Paciente.class, otroPaciente.getId()))
+                    .fechaHoraInicio(futuro.getFechaHoraInicio()).fechaHoraFin(futuro.getFechaHoraFin())
+                    .estado(EstadoTurno.RESERVADO).ocupacionActiva(true).build());
+            entityManager.flush();
+        }
+
+        @Test
+        void bajaHechaPorElAdminQuedaRegistradaConSuRol() throws Exception {
+            Turno futuro = turno(doctor, paciente, ahora.plusDays(2), EstadoTurno.RESERVADO);
+            entityManager.flush();
+
+            mockMvc.perform(delete("/api/pacientes/{id}", paciente.getId())
+                            .header("Authorization", bearer(admin)))
+                    .andExpect(status().isNoContent());
+            entityManager.flush();
+            entityManager.clear();
+
+            HistorialEstadoTurno cambio = ultimoCambio(recargar(futuro));
+            assertThat(cambio.getEstadoNuevo()).isEqualTo(EstadoTurno.CANCELADO_PACIENTE);
+            assertThat(cambio.getUsuarioIdModificador()).isEqualTo(admin.getId());
+            assertThat(cambio.getRolUsuarioModificador()).isEqualTo(Rol.ADMIN);
+        }
+
+        private Turno turno(Doctor medico, Paciente titular, LocalDateTime inicio, EstadoTurno estado) {
+            boolean cancelado = estado == EstadoTurno.CANCELADO_PACIENTE || estado == EstadoTurno.CANCELADO_MEDICO;
+            return persistir(Turno.builder()
+                    .doctor(medico).paciente(titular)
+                    .fechaHoraInicio(inicio).fechaHoraFin(inicio.plusMinutes(30))
+                    .estado(estado).ocupacionActiva(cancelado ? null : true).build());
+        }
+
+        private Turno recargar(Turno turno) {
+            return turnoRepository.findByIdWithHistorial(turno.getId()).orElseThrow();
+        }
+
+        private HistorialEstadoTurno ultimoCambio(Turno turno) {
+            assertThat(turno.getHistorialEstados()).hasSize(1);
+            return turno.getHistorialEstados().get(0);
         }
     }
 
