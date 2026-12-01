@@ -76,6 +76,25 @@ class OpenApiDocumentationIntegrationTest {
     }
 
     @Test
+    void deberiaPublicarLaEdicionYBajaDeMedicosEspecialidadesYPacientes() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/admin/doctores/{doctorId}'].put.requestBody.content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/DoctorUpdateRequest"))
+                .andExpect(jsonPath("$.paths['/api/admin/doctores/{doctorId}'].put.responses['404']").exists())
+                .andExpect(jsonPath("$.paths['/api/admin/doctores/{doctorId}'].put.responses['409']").exists())
+                .andExpect(jsonPath("$.paths['/api/admin/doctores/{doctorId}'].delete.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/admin/doctores/{doctorId}'].delete.responses['403']").exists())
+                .andExpect(jsonPath("$.paths['/api/admin/especialidades/{especialidadId}'].put").exists())
+                .andExpect(jsonPath("$.paths['/api/admin/especialidades/{especialidadId}'].delete.responses['409']").exists())
+                .andExpect(jsonPath("$.paths['/api/pacientes/{pacienteId}'].put.requestBody.content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/PacienteUpdateRequest"))
+                .andExpect(jsonPath("$.paths['/api/pacientes/{pacienteId}'].put.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/pacientes/{pacienteId}'].delete.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/pacientes/{pacienteId}'].delete.responses['403']").exists());
+    }
+
+    @Test
     void deberiaResponderDisponibilidadComoArrayYValidarSusFiltros() throws Exception {
         mockMvc.perform(get("/api/turnos/disponibles"))
                 .andExpect(status().isOk())

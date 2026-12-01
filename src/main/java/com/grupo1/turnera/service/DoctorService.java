@@ -2,6 +2,7 @@ package com.grupo1.turnera.service;
 
 import com.grupo1.turnera.dto.doctor.DoctorSummaryResponse;
 import com.grupo1.turnera.dto.doctor.DoctorCreateRequest;
+import com.grupo1.turnera.dto.admin.DoctorUpdateRequest;
 import com.grupo1.turnera.exception.DniDuplicadoException;
 import com.grupo1.turnera.exception.MatriculaDuplicadaException;
 import com.grupo1.turnera.exception.RecursoNoEncontradoException;
@@ -156,6 +157,58 @@ private DoctorSummaryResponse crear(
         return toSummary(doctorRepository.save(doctor));
     }
 
+
+    /**
+     * Edita los datos de un médico (activo o no). La matrícula y el teléfono
+     * siguen siendo únicos, sin contar al propio médico.
+     */
+    @Transactional
+    public DoctorSummaryResponse actualizar(Long id, DoctorUpdateRequest request) {
+        Doctor doctor = doctorRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Médico", id));
+
+        String matricula = request.matriculaNacional().trim();
+        String telefono = normalizar(request.telefono());
+
+        doctorRepository.findByMatriculaNacional(matricula)
+                .filter(otro -> !otro.getId().equals(id))
+                .ifPresent(otro -> { throw new MatriculaDuplicadaException(matricula); });
+        if (telefono != null) {
+            doctorRepository.findByTelefono(telefono)
+                    .filter(otro -> !otro.getId().equals(id))
+                    .ifPresent(otro -> { throw new TelefonoDuplicadoException(telefono); });
+        }
+
+        Especialidad especialidad = especialidadRepository.findById(request.especialidadId())
+                .orElseThrow(() -> new RecursoNoEncontradoException("Especialidad", request.especialidadId()));
+
+        doctor.setNombre(request.nombre().trim());
+        doctor.setApellido(request.apellido().trim());
+        doctor.setTelefono(telefono);
+        doctor.setMatriculaNacional(matricula);
+        doctor.setEspecialidad(especialidad);
+        doctor.setFotoUrl(normalizar(request.fotoUrl()));
+        doctor.setDescripcion(normalizar(request.descripcion()));
+
+        return toSummary(doctorRepository.save(doctor));
+    }
+
+    /**
+     * Baja lógica: el médico tiene turnos asociados, así que no se borra.
+     * Al quedar inactivo deja de aparecer en la búsqueda y en la disponibilidad,
+     * y no puede iniciar sesión. Repetir la baja no cambia nada.
+     */
+    @Transactional
+    public void darDeBaja(Long id) {
+        Doctor doctor = doctorRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Médico", id));
+        doctor.setActivo(false);
+        doctorRepository.save(doctor);
+    }
+
+    private String normalizar(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.trim();
+    }
 
 private DoctorSummaryResponse toSummary(Doctor doctor) {
     return new DoctorSummaryResponse(
