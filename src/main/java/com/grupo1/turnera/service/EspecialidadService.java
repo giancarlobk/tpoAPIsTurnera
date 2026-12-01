@@ -8,21 +8,20 @@ import com.grupo1.turnera.exception.RecursoNoEncontradoException;
 import com.grupo1.turnera.model.Especialidad;
 import com.grupo1.turnera.repository.DoctorRepository;
 import com.grupo1.turnera.repository.EspecialidadRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class EspecialidadService {
 
-    @Autowired
-    private EspecialidadRepository especialidadRepository;
+    private final EspecialidadRepository especialidadRepository;
+    private final DoctorRepository doctorRepository;
 
-    @Autowired
-    private DoctorRepository doctorRepository;
-
+    @Transactional(readOnly = true)
     public List<EspecialidadResponse> obtenerTodas() {
         return especialidadRepository.findAll().stream()
                 .map(EspecialidadResponse::fromEntity)
@@ -33,6 +32,7 @@ public class EspecialidadService {
 /**
  * Obtiene una especialidad por su identificador.
  */
+@Transactional(readOnly = true)
 public EspecialidadResponse obtenerPorId(Long id) {
     Especialidad especialidad =
             especialidadRepository.findById(id)
@@ -46,6 +46,7 @@ public EspecialidadResponse obtenerPorId(Long id) {
 }
 
 
+    @Transactional
     public EspecialidadResponse crear(EspecialidadCreateRequest request) {
         String nombre = request.nombre().trim();
         String descripcion = request.descripcion() == null
