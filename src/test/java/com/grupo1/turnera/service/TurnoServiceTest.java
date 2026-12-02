@@ -100,6 +100,25 @@ class TurnoServiceTest {
         assertThat(response.estado()).isEqualTo(EstadoTurno.RESERVADO);
         assertThat(response.doctor().id()).isEqualTo(1L);
         assertThat(response.paciente().id()).isEqualTo(2L);
+        assertThat(response.doctorNombre()).isEqualTo("Juan Gomez");
+        assertThat(response.especialidad()).isEqualTo("Clínica Médica");
+        assertThat(response.pacienteNombre()).isEqualTo("Ana Perez");
+    }
+
+    @Test
+    void laRespuestaToleraTurnoSinPacienteYMedicoSinEspecialidad() {
+        Turno turno = Turno.builder()
+                .id(5L)
+                .doctor(Doctor.builder().id(1L).nombre("Juan").apellido("Gomez").build())
+                .estado(EstadoTurno.DISPONIBLE)
+                .build();
+
+        TurnoResponse response = TurnoResponse.fromEntity(turno);
+
+        assertThat(response.doctorNombre()).isEqualTo("Juan Gomez");
+        assertThat(response.especialidad()).isNull();
+        assertThat(response.paciente()).isNull();
+        assertThat(response.pacienteNombre()).isNull();
     }
 
     @Test
@@ -565,6 +584,7 @@ class TurnoServiceTest {
                 .id(1L)
                 .nombre("Juan")
                 .apellido("Gomez")
+                .especialidad(com.grupo1.turnera.model.Especialidad.builder().id(3L).nombre("Clínica Médica").build())
                 .matriculaNacional("MN-999")
                 .rol(Rol.MEDICO)
                 .activo(true)

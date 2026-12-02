@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -75,6 +76,8 @@ public interface TurnoRepository extends JpaRepository<Turno, Long> {
     // Obtener turnos por estado y doctor
     List<Turno> findByEstadoAndDoctorId(EstadoTurno estado, Long doctorId);
 
+    // Trae médico, especialidad y paciente en la misma consulta: TurnoResponse usa sus nombres.
+    @EntityGraph(attributePaths = {"doctor", "doctor.especialidad", "paciente"})
     @Query("SELECT t FROM Turno t WHERE " +
            "(:pacienteId IS NULL OR t.paciente.id = :pacienteId) AND " +
            "(:doctorId IS NULL OR t.doctor.id = :doctorId) AND " +
