@@ -211,7 +211,25 @@ class ConsultaPorIdIntegrationTest {
         )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.doctor.id")
-                        .value(medicoPropietario.getId()));
+                        .value(medicoPropietario.getId()))
+                .andExpect(jsonPath("$.doctorNombre").value("Ana Medica"))
+                .andExpect(jsonPath("$.especialidad")
+                        .value("Especialidad test consulta ID"))
+                .andExpect(jsonPath("$.pacienteNombre").value("Carla Paciente"));
+    }
+
+    @Test
+    void agendaDelMedicoIncluyeNombresSinPedirOtrosRecursos() throws Exception {
+        mockMvc.perform(
+                get("/api/turnos")
+                        .with(user(medicoPropietario))
+        )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(turnoId))
+                .andExpect(jsonPath("$.content[0].doctorNombre").value("Ana Medica"))
+                .andExpect(jsonPath("$.content[0].especialidad")
+                        .value("Especialidad test consulta ID"))
+                .andExpect(jsonPath("$.content[0].pacienteNombre").value("Carla Paciente"));
     }
 
     @Test

@@ -164,7 +164,25 @@ Ejemplo (`POST /api/turnos/sobreturno`, JWT de `MEDICO` o `ADMIN`):
 }
 ```
 
-Responde `201` con `TurnoResponse`. Devuelve `400` si faltan o son inválidos la justificación o las fechas, `401` si falta un JWT válido, `403` si el rol o la agenda no están autorizados, `404` si el médico o paciente no existen o están inactivos y `409` si el horario entra en conflicto con otro turno. Los ejemplos de autorización están en [Probar el flujo Bearer](#probar-el-flujo-bearer).
+Responde `201` con `TurnoResponse`. Además de los ids, `TurnoResponse` trae `doctorNombre`, `especialidad` y `pacienteNombre` (`null` si el turno no tiene paciente), así el front no necesita pedir médicos ni pacientes aparte:
+
+```json
+{
+  "id": 10,
+  "doctor": {"id": 1},
+  "paciente": {"id": 2},
+  "doctorNombre": "Ana Medica",
+  "especialidad": "Cardiología",
+  "pacienteNombre": "Carla Paciente",
+  "fechaHoraInicio": "2030-01-01T10:00:00",
+  "fechaHoraFin": "2030-01-01T10:30:00",
+  "estado": "RESERVADO",
+  "esSobreturned": true,
+  "justificacionSobreturned": "Control adicional indicado por el profesional"
+}
+```
+
+Devuelve `400` si faltan o son inválidos la justificación o las fechas, `401` si falta un JWT válido, `403` si el rol o la agenda no están autorizados, `404` si el médico o paciente no existen o están inactivos y `409` si el horario entra en conflicto con otro turno. Los ejemplos de autorización están en [Probar el flujo Bearer](#probar-el-flujo-bearer).
 
 #### Carrito de turnos
 
