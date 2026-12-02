@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +28,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/especialidades")
+@RequiredArgsConstructor
 @Validated
 @Tag(
     name = "Especialidades",
@@ -35,8 +36,7 @@ import java.util.List;
 )
 public class EspecialidadController {
 
-    @Autowired
-    private EspecialidadService especialidadService;
+    private final EspecialidadService especialidadService;
 
     @PostMapping
     @Operation(summary = "Registrar especialidad")
