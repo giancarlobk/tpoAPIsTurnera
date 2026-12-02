@@ -2,12 +2,15 @@ package com.grupo1.turnera.service;
 
 import com.grupo1.turnera.dto.especialidad.EspecialidadCreateRequest;
 import com.grupo1.turnera.dto.especialidad.EspecialidadResponse;
+import com.grupo1.turnera.exception.EspecialidadConMedicosException;
 import com.grupo1.turnera.exception.EspecialidadDuplicadaException;
 import com.grupo1.turnera.exception.RecursoNoEncontradoException;
 import com.grupo1.turnera.model.Especialidad;
+import com.grupo1.turnera.repository.DoctorRepository;
 import com.grupo1.turnera.repository.EspecialidadRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -16,6 +19,9 @@ public class EspecialidadService {
 
     @Autowired
     private EspecialidadRepository especialidadRepository;
+
+    @Autowired
+    private DoctorRepository doctorRepository;
 
     public List<EspecialidadResponse> obtenerTodas() {
         return especialidadRepository.findAll().stream()
@@ -56,5 +62,43 @@ public EspecialidadResponse obtenerPorId(Long id) {
                 .build();
 
         return EspecialidadResponse.fromEntity(especialidadRepository.save(especialidad));
+    }
+
+    /**
+     * Edita nombre y descripción. El nombre sigue siendo único sin distinguir
+     * mayúsculas, sin contar a la propia especialidad.
+     */
+    @Transactional
+    public EspecialidadResponse actualizar(Long id, EspecialidadCreateRequest request) {
+        Especialidad especialidad = especialidadRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Especialidad", id));
+
+        String nombre = request.nombre().trim();
+        String descripcion = request.descripcion() == null || request.descripcion().isBlank()
+                ? null
+                : request.descripcion().trim();
+
+        if (!especialidad.getNombre().equalsIgnoreCase(nombre)
+                && especialidadRepository.existsByNombreIgnoreCase(nombre)) {
+            throw new EspecialidadDuplicadaException(nombre);
+        }
+
+        especialidad.setNombre(nombre);
+        especialidad.setDescripcion(descripcion);
+        return EspecialidadResponse.fromEntity(especialidadRepository.save(especialidad));
+    }
+
+    /**
+     * Borra la especialidad. Si tiene médicos asignados (activos o dados de baja)
+     * responde 409: esos médicos la siguen referenciando.
+     */
+    @Transactional
+    public void eliminar(Long id) {
+        Especialidad especialidad = especialidadRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Especialidad", id));
+        if (doctorRepository.existsByEspecialidadId(id)) {
+            throw new EspecialidadConMedicosException(id);
+        }
+        especialidadRepository.delete(especialidad);
     }
 }

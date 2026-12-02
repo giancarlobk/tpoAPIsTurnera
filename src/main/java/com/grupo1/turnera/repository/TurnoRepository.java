@@ -71,6 +71,13 @@ public interface TurnoRepository extends JpaRepository<Turno, Long> {
             @Param("fechaHasta") LocalDateTime fechaHasta
         );
 
+    // Turnos que todavía no empezaron (RESERVADO o CONFIRMADO), para cancelarlos al dar de baja a alguien.
+    List<Turno> findByDoctorIdAndEstadoInAndFechaHoraInicioAfter(
+            Long doctorId, List<EstadoTurno> estados, LocalDateTime ahora);
+
+    List<Turno> findByPacienteIdAndEstadoInAndFechaHoraInicioAfter(
+            Long pacienteId, List<EstadoTurno> estados, LocalDateTime ahora);
+
     // Obtener todos los turnos por estado
     List<Turno> findByEstado(EstadoTurno estado);
     // Obtener turnos por estado y doctor

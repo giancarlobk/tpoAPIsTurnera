@@ -91,6 +91,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/pacientes")
                         .permitAll()
 
+                        // El servicio además exige que un PACIENTE solo opere sobre su propia cuenta.
+                        .requestMatchers(HttpMethod.PUT, "/api/pacientes/*")
+                        .hasAnyRole("PACIENTE", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/pacientes/*")
+                        .hasAnyRole("PACIENTE", "ADMIN")
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/doctores",

@@ -1,6 +1,7 @@
 package com.grupo1.turnera.service;
 
 import com.grupo1.turnera.dto.admin.DoctorCreateRequest;
+import com.grupo1.turnera.dto.admin.DoctorUpdateRequest;
 import com.grupo1.turnera.dto.admin.HorarioRequest;
 import com.grupo1.turnera.dto.admin.HorarioResponse;
 import com.grupo1.turnera.dto.doctor.DoctorSummaryResponse;
@@ -8,6 +9,7 @@ import com.grupo1.turnera.dto.especialidad.EspecialidadCreateRequest;
 import com.grupo1.turnera.dto.especialidad.EspecialidadResponse;
 import com.grupo1.turnera.exception.AgendaInvalidaException;
 import com.grupo1.turnera.exception.RecursoNoEncontradoException;
+import com.grupo1.turnera.model.BaseUsuario;
 import com.grupo1.turnera.model.Doctor;
 import com.grupo1.turnera.model.HorarioAtencion;
 import com.grupo1.turnera.repository.DoctorRepository;
@@ -39,6 +41,26 @@ public class AdministracionService {
     @Transactional
     public DoctorSummaryResponse crearDoctor(DoctorCreateRequest request) {
         return doctorService.registrarDesdeAdministracion(request);
+    }
+
+    @Transactional
+    public EspecialidadResponse actualizarEspecialidad(Long id, EspecialidadCreateRequest request) {
+        return especialidadService.actualizar(id, request);
+    }
+
+    @Transactional
+    public void eliminarEspecialidad(Long id) {
+        especialidadService.eliminar(id);
+    }
+
+    @Transactional
+    public DoctorSummaryResponse actualizarDoctor(Long id, DoctorUpdateRequest request) {
+        return doctorService.actualizar(id, request);
+    }
+
+    @Transactional
+    public void darDeBajaDoctor(Long id, BaseUsuario actor) {
+        doctorService.darDeBaja(id, actor);
     }
 
     @Transactional

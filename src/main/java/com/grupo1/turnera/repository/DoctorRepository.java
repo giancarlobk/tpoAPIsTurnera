@@ -26,6 +26,8 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
         Optional<Doctor> findByTelefono(String telefono);
 
+        boolean existsByEspecialidadId(Long especialidadId);
+
     @Query("""
             SELECT d
             FROM Doctor d
