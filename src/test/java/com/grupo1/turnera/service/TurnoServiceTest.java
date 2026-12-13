@@ -198,7 +198,7 @@ class TurnoServiceTest {
         Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
         LocalDateTime inicio = proximoLunesA(LocalTime.of(20, 0));
 
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
         when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
         when(turnoRepository.saveAndFlush(any(Turno.class))).thenAnswer(invocation -> {
             Turno turno = invocation.getArgument(0);
@@ -226,7 +226,7 @@ class TurnoServiceTest {
 
     @Test
     void deberiaRechazarSobreturnoSinJustificacion() {
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
         when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
         Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
         LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
@@ -239,18 +239,35 @@ class TurnoServiceTest {
     }
 
     @Test
-    void deberiaLanzar404SiElPacienteDelSobreturnoNoExiste() {
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
-        when(pacienteRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
-        Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
-        LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
+void deberiaLanzar404SiElPacienteDelSobreturnoNoExiste() {
 
-        assertThatThrownBy(() -> turnoService.crearSobreturno(
-                new SobreturnoRequest(null, new UsuarioReferencia(999L), inicio, inicio.plusMinutes(30), "Control"), actor))
-                .isInstanceOf(RecursoNoEncontradoException.class)
-                .hasMessageContaining("Paciente con id 999 no encontrado");
-        verify(turnoRepository, never()).saveAndFlush(any());
-    }
+    when(pacienteRepository.findByIdForUpdate(999L))
+            .thenReturn(Optional.empty());
+
+    Doctor actor = Doctor.builder()
+            .id(1L)
+            .rol(Rol.MEDICO)
+            .activo(true)
+            .build();
+
+    LocalDateTime inicio =
+            proximoLunesA(LocalTime.of(9, 0));
+
+    assertThatThrownBy(() -> turnoService.crearSobreturno(
+            new SobreturnoRequest(
+                    null,
+                    new UsuarioReferencia(999L),
+                    inicio,
+                    inicio.plusMinutes(30),
+                    "Control"
+            ),
+            actor
+    ))
+            .isInstanceOf(RecursoNoEncontradoException.class)
+            .hasMessageContaining("Paciente con id 999 no encontrado");
+
+    verify(turnoRepository, never()).saveAndFlush(any());
+}
 
     @Test
     void deberiaPermitirTodasLasTransicionesDesdeReservado() {
