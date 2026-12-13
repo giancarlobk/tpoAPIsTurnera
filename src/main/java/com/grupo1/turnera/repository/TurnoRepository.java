@@ -100,4 +100,21 @@ public interface TurnoRepository extends JpaRepository<Turno, Long> {
             @Param("fechaDesde") LocalDateTime fechaDesde,
             @Param("fechaHasta") LocalDateTime fechaHasta,
             Pageable pageable);
+@Query("""
+    SELECT CASE WHEN COUNT(t) > 0 THEN true ELSE false END
+    FROM Turno t
+    WHERE t.paciente.id = :pacienteId
+      AND t.estado IN (
+          com.grupo1.turnera.model.enums.EstadoTurno.RESERVADO,
+          com.grupo1.turnera.model.enums.EstadoTurno.CONFIRMADO
+      )
+      AND t.fechaHoraInicio < :fechaHoraFin
+      AND t.fechaHoraFin > :fechaHoraInicio
+    """)
+boolean existsSolapamientoPaciente(
+        @Param("pacienteId") Long pacienteId,
+        @Param("fechaHoraInicio") LocalDateTime fechaHoraInicio,
+        @Param("fechaHoraFin") LocalDateTime fechaHoraFin
+);
+
 }

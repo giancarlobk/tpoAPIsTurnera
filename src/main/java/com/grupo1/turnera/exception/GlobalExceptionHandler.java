@@ -282,7 +282,8 @@ public ResponseEntity<ApiErrorResponse> handleNoResourceFound(
             MatriculaDuplicadaException.class,
             EspecialidadDuplicadaException.class,
             EspecialidadConMedicosException.class,
-            TurnoYaEnCarritoException.class
+            TurnoYaEnCarritoException.class,
+            ConflictoHorarioPacienteException.class
     })
     public ResponseEntity<ApiErrorResponse> handleConflict(
             RuntimeException exception,

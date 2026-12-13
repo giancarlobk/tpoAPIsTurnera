@@ -73,7 +73,7 @@ class TurnoServiceTest {
         LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
 
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
         when(turnoRepository.existsSolapamiento(1L, inicio, inicio.plusMinutes(30))).thenReturn(false);
         when(turnoRepository.saveAndFlush(any(Turno.class))).thenAnswer(invocation -> {
             Turno turno = invocation.getArgument(0);
@@ -123,7 +123,7 @@ class TurnoServiceTest {
 
     @Test
     void deberiaLanzar404SiElDoctorNoExiste() {
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente(2L)));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.empty());
 
         Paciente paciente = paciente(2L);
@@ -136,7 +136,7 @@ class TurnoServiceTest {
 
     @Test
     void deberiaLanzar404SiElPacienteNoExiste() {
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.empty());
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> turnoService.reservarTurno(
                 reserva(proximoLunesA(LocalTime.of(9, 0))), paciente(2L)))
@@ -148,7 +148,7 @@ class TurnoServiceTest {
     @Test
     void deberiaRechazarUnHorarioFueraDeLaAtencionDelMedico() {
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente(2L)));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
 
         // El doctor solo atiende lunes 9 a 12; pedimos un lunes a las 20hs.
         LocalDateTime fueraDeHorario = proximoLunesA(LocalTime.of(20, 0));
@@ -165,7 +165,7 @@ class TurnoServiceTest {
         LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
 
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente(2L)));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
         when(turnoRepository.existsSolapamiento(1L, inicio, inicio.plusMinutes(30))).thenReturn(true);
 
         assertThatThrownBy(() -> turnoService.reservarTurno(reserva(inicio), paciente(2L)))
@@ -182,7 +182,7 @@ class TurnoServiceTest {
         LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
 
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente(2L)));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
         when(turnoRepository.existsSolapamiento(1L, inicio, inicio.plusMinutes(30))).thenReturn(false);
         when(turnoRepository.saveAndFlush(any(Turno.class)))
                 .thenThrow(new DataIntegrityViolationException("uk_turno_doctor_inicio_activo"));
@@ -198,8 +198,8 @@ class TurnoServiceTest {
         Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
         LocalDateTime inicio = proximoLunesA(LocalTime.of(20, 0));
 
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
         when(turnoRepository.saveAndFlush(any(Turno.class))).thenAnswer(invocation -> {
             Turno turno = invocation.getArgument(0);
             turno.setId(101L);
@@ -226,8 +226,8 @@ class TurnoServiceTest {
 
     @Test
     void deberiaRechazarSobreturnoSinJustificacion() {
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente(2L)));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente(2L)));
         Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
         LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
 
@@ -239,18 +239,35 @@ class TurnoServiceTest {
     }
 
     @Test
-    void deberiaLanzar404SiElPacienteDelSobreturnoNoExiste() {
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctorConHorarioLunes9a12()));
-        when(pacienteRepository.findById(999L)).thenReturn(Optional.empty());
-        Doctor actor = Doctor.builder().id(1L).rol(Rol.MEDICO).activo(true).build();
-        LocalDateTime inicio = proximoLunesA(LocalTime.of(9, 0));
+void deberiaLanzar404SiElPacienteDelSobreturnoNoExiste() {
 
-        assertThatThrownBy(() -> turnoService.crearSobreturno(
-                new SobreturnoRequest(null, new UsuarioReferencia(999L), inicio, inicio.plusMinutes(30), "Control"), actor))
-                .isInstanceOf(RecursoNoEncontradoException.class)
-                .hasMessageContaining("Paciente con id 999 no encontrado");
-        verify(turnoRepository, never()).saveAndFlush(any());
-    }
+    when(pacienteRepository.findByIdForUpdate(999L))
+            .thenReturn(Optional.empty());
+
+    Doctor actor = Doctor.builder()
+            .id(1L)
+            .rol(Rol.MEDICO)
+            .activo(true)
+            .build();
+
+    LocalDateTime inicio =
+            proximoLunesA(LocalTime.of(9, 0));
+
+    assertThatThrownBy(() -> turnoService.crearSobreturno(
+            new SobreturnoRequest(
+                    null,
+                    new UsuarioReferencia(999L),
+                    inicio,
+                    inicio.plusMinutes(30),
+                    "Control"
+            ),
+            actor
+    ))
+            .isInstanceOf(RecursoNoEncontradoException.class)
+            .hasMessageContaining("Paciente con id 999 no encontrado");
+
+    verify(turnoRepository, never()).saveAndFlush(any());
+}
 
     @Test
     void deberiaPermitirTodasLasTransicionesDesdeReservado() {
@@ -324,7 +341,7 @@ class TurnoServiceTest {
         Paciente paciente = paciente(2L);
         LocalDateTime inicio =proximoLunesA(LocalTime.of(9, 30));
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
         when(turnoRepository.existsSolapamiento(1L,inicio,inicio.plusMinutes(30))).thenReturn(false);
         when(turnoRepository.saveAndFlush(any(Turno.class))).thenAnswer(invocation -> {
 
@@ -348,7 +365,7 @@ class TurnoServiceTest {
         Paciente paciente =paciente(2L);
         LocalDateTime inicio = proximoLunesA(LocalTime.of(14, 0));
         when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
         when(turnoRepository.existsSolapamiento(
                     1L,
                     inicio,
@@ -391,7 +408,7 @@ class TurnoServiceTest {
     );
 
     when(
-            pacienteRepository.findById(2L)
+            pacienteRepository.findByIdForUpdate(2L)
     ).thenReturn(
             Optional.of(paciente)
     );
@@ -459,7 +476,7 @@ class TurnoServiceTest {
     );
 
     when(
-            pacienteRepository.findById(2L)
+            pacienteRepository.findByIdForUpdate(2L)
     ).thenReturn(
             Optional.of(paciente)
     );
@@ -502,7 +519,7 @@ class TurnoServiceTest {
     );
 
     when(
-            pacienteRepository.findById(2L)
+            pacienteRepository.findByIdForUpdate(2L)
     ).thenReturn(
             Optional.of(paciente)
     );

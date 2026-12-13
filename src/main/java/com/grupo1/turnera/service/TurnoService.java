@@ -18,6 +18,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.grupo1.turnera.exception.ConflictoHorarioPacienteException;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -41,22 +43,51 @@ public class TurnoService {
     private final PacienteRepository pacienteRepository;
     private final Clock clock;
 
+    public void validarDisponibilidadPaciente(
+        Long pacienteId,
+        LocalDateTime inicio,
+        LocalDateTime fin
+) {
+    if (turnoRepository.existsSolapamientoPaciente(
+            pacienteId, inicio, fin)) {
 
-    @Transactional
-    public TurnoResponse reservarTurno(ReservaTurnoRequest request, BaseUsuario actor) {
+        throw new ConflictoHorarioPacienteException(
+                "Ya existe otro turno del paciente "
+                + "que se superpone con el horario seleccionado."
+        );
+    }
+}
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TurnoResponse reservarTurno(
+            ReservaTurnoRequest request, BaseUsuario actor) {
+
         exigirRol(actor, Rol.PACIENTE);
-        Paciente paciente = pacienteRepository.findById(actor.getId())
+
+        Paciente paciente = pacienteRepository
+                .findByIdForUpdate(actor.getId())
                 .filter(p -> p.isEnabled() && p.getRol() == Rol.PACIENTE)
                 .orElseThrow(() -> new AccessDeniedException("Paciente no habilitado"));
-        Doctor doctor = doctorRepository.findByIdForUpdate(request.doctor().id())
-                .orElseThrow(() -> new RecursoNoEncontradoException("Médico", request.doctor().id()));
+
+        Doctor doctor = doctorRepository
+                .findByIdForUpdate(request.doctor().id())
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Médico", request.doctor().id()));
 
         if (!doctor.isEnabled() || doctor.getRol() != Rol.MEDICO) {
-            throw new RecursoNoEncontradoException("Médico", request.doctor().id());
+            throw new RecursoNoEncontradoException(
+                    "Médico", request.doctor().id());
         }
 
         LocalDateTime inicio = request.fechaHoraInicio();
         LocalDateTime fin = validarSlotDisponible(doctor, inicio);
+
+        // Validar que el paciente no tenga otro turno superpuesto.
+        validarDisponibilidadPaciente(
+                paciente.getId(),
+                inicio,
+                fin
+        );
 
         turnoRepository.findLegacyDisponible(doctor.getId(), inicio)
                 .ifPresent(legacy -> {
@@ -65,68 +96,149 @@ public class TurnoService {
                 });
 
         Turno turno = nuevoTurno(doctor, paciente, inicio, fin);
+
         turno.getHistorialEstados().add(HistorialEstadoTurno.builder()
-                .turno(turno).estadoAnterior(EstadoTurno.RESERVADO).estadoNuevo(EstadoTurno.RESERVADO)
-                .fechaCambio(LocalDateTime.now(clock)).usuarioIdModificador(paciente.getId())
-                .rolUsuarioModificador(Rol.PACIENTE).build());
+                .turno(turno)
+                .estadoAnterior(EstadoTurno.RESERVADO)
+                .estadoNuevo(EstadoTurno.RESERVADO)
+                .fechaCambio(LocalDateTime.now(clock))
+                .usuarioIdModificador(paciente.getId())
+                .rolUsuarioModificador(Rol.PACIENTE)
+                .build());
+
         try {
-            return TurnoResponse.fromEntity(turnoRepository.saveAndFlush(turno));
+            return TurnoResponse.fromEntity(
+                    turnoRepository.saveAndFlush(turno));
         } catch (DataIntegrityViolationException exception) {
             throw new TurnoNoDisponibleException(doctor.getId(), inicio);
         }
     }
 
+
     /**
      * Valida que el inicio sea un slot de la agenda del médico y que esté libre; devuelve el fin del turno.
      * La usan la reserva y el carrito, así los dos aplican las mismas reglas.
      */
-    public LocalDateTime validarSlotDisponible(Doctor doctor, LocalDateTime inicio) {
-        HorarioAtencion horario = buscarHorario(doctor, inicio)
-                .orElseThrow(() -> new TurnoFueraDeHorarioException(doctor.getId(), inicio.toString()));
-        LocalDateTime fin = inicio.plusMinutes(horario.getDuracionTurnoMinutos());
+    
+    public LocalDateTime validarSlotDisponible(
+            Doctor doctor, LocalDateTime inicio) {
 
-        if (turnoRepository.existsSolapamiento(doctor.getId(), inicio, fin)) {
-            throw new TurnoNoDisponibleException(doctor.getId(), inicio);
+        // Validar que el horario todavía sea futuro.
+        if (inicio == null ||
+                !inicio.isAfter(LocalDateTime.now(clock))) {
+
+            throw new ArgumentoInvalidoException(
+                    "La fecha y hora del turno deben ser futuras."
+            );
         }
+
+        HorarioAtencion horario = buscarHorario(doctor, inicio)
+                .orElseThrow(() -> new TurnoFueraDeHorarioException(
+                        doctor.getId(), inicio.toString()));
+
+        LocalDateTime fin =
+                inicio.plusMinutes(horario.getDuracionTurnoMinutos());
+
+        if (turnoRepository.existsSolapamiento(
+                doctor.getId(), inicio, fin)) {
+
+            throw new TurnoNoDisponibleException(
+                    doctor.getId(), inicio);
+        }
+
         return fin;
     }
 
-    @Transactional
-    public TurnoResponse crearSobreturno(SobreturnoRequest request, BaseUsuario actor) {
+
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TurnoResponse crearSobreturno(
+            SobreturnoRequest request, BaseUsuario actor) {
+
         exigirRol(actor, Rol.MEDICO, Rol.ADMIN);
+
         Long doctorId;
+
         if (actor.getRol() == Rol.MEDICO) {
-            if (request.doctor() != null && !actor.getId().equals(request.doctor().id())) {
-                throw new AccessDeniedException("Solo puede crear sobreturnos en su propia agenda");
+            if (request.doctor() != null &&
+                    !actor.getId().equals(request.doctor().id())) {
+
+                throw new AccessDeniedException(
+                        "Solo puede crear sobreturnos en su propia agenda");
             }
+
             doctorId = actor.getId();
+
         } else {
             if (request.doctor() == null) {
-                throw new ArgumentoInvalidoException("El administrador debe indicar el doctor");
+                throw new ArgumentoInvalidoException(
+                        "El administrador debe indicar el doctor");
             }
+
             doctorId = request.doctor().id();
         }
-        Doctor doctor = doctorActivo(doctorId);
-        Paciente paciente = pacienteRepository.findById(request.paciente().id()).filter(p -> p.isEnabled()&& p.getRol() == Rol.PACIENTE).orElseThrow(() -> new RecursoNoEncontradoException("Paciente",request.paciente().id()));
+
+        Paciente paciente = pacienteRepository
+                .findByIdForUpdate(request.paciente().id())
+                .filter(p -> p.isEnabled() && p.getRol() == Rol.PACIENTE)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Paciente", request.paciente().id()));
+
+        Doctor doctor = doctorRepository
+                .findByIdForUpdate(doctorId)
+                .filter(d -> d.isEnabled() && d.getRol() == Rol.MEDICO)
+                .orElseThrow(() -> new RecursoNoEncontradoException(
+                        "Médico", doctorId));
+
         if (!request.fechaHoraInicio().isAfter(LocalDateTime.now(clock))) {
-            throw new ArgumentoInvalidoException("La fecha y hora de inicio deben ser futuras");
+            throw new ArgumentoInvalidoException(
+                    "La fecha y hora de inicio deben ser futuras");
         }
+
         if (!request.fechaHoraFin().isAfter(request.fechaHoraInicio())) {
-            throw new ArgumentoInvalidoException("La fecha de fin debe ser posterior al inicio");
+            throw new ArgumentoInvalidoException(
+                    "La fecha de fin debe ser posterior al inicio");
         }
-        String justificacion = request.justificacionSobreturned().trim();
+
+        String justificacion =
+                request.justificacionSobreturned().trim();
+
         if (justificacion.isEmpty()) {
-            throw new ArgumentoInvalidoException("La justificación es obligatoria");
+            throw new ArgumentoInvalidoException(
+                    "La justificación es obligatoria");
         }
-        Turno turno = nuevoTurno(doctor, paciente, request.fechaHoraInicio(), request.fechaHoraFin());
+
+        // Evitar que el paciente tenga otro turno superpuesto.
+        validarDisponibilidadPaciente(
+                paciente.getId(),
+                request.fechaHoraInicio(),
+                request.fechaHoraFin()
+        );
+
+        Turno turno = nuevoTurno(
+                doctor,
+                paciente,
+                request.fechaHoraInicio(),
+                request.fechaHoraFin()
+        );
+
         turno.setEsSobreturned(true);
         turno.setJustificacionSobreturned(justificacion);
+
         turno.getHistorialEstados().add(HistorialEstadoTurno.builder()
-                .turno(turno).estadoAnterior(EstadoTurno.RESERVADO).estadoNuevo(EstadoTurno.RESERVADO)
-                .fechaCambio(LocalDateTime.now(clock)).usuarioIdModificador(actor.getId())
-                .rolUsuarioModificador(actor.getRol()).motivo(justificacion).build());
-        return TurnoResponse.fromEntity(turnoRepository.saveAndFlush(turno));
+                .turno(turno)
+                .estadoAnterior(EstadoTurno.RESERVADO)
+                .estadoNuevo(EstadoTurno.RESERVADO)
+                .fechaCambio(LocalDateTime.now(clock))
+                .usuarioIdModificador(actor.getId())
+                .rolUsuarioModificador(actor.getRol())
+                .motivo(justificacion)
+                .build());
+
+        return TurnoResponse.fromEntity(
+                turnoRepository.saveAndFlush(turno));
     }
+
 
 
     @Transactional
