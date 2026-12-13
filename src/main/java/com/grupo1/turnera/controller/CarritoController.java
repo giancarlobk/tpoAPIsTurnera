@@ -87,4 +87,40 @@ public class CarritoController {
             @AuthenticationPrincipal BaseUsuario actor) {
         return ResponseEntity.ok(carritoService.quitarItem(itemId, actor));
     }
+     @PostMapping("/confirmar")
+@Operation(
+        summary = "Confirmar todos los turnos del carrito",
+        description = "Reserva todos los turnos del paciente "
+                + "en una única transacción.",
+        security = @SecurityRequirement(name = "bearerAuth")
+)
+@ApiResponse(
+        responseCode = "200",
+        description = "Carrito confirmado correctamente",
+        content = @Content(
+                mediaType = "application/json",
+                schema = @Schema(
+                        implementation = CarritoResponse.class
+                )
+        )
+)
+@ApiResponse(
+        responseCode = "400",
+        description = "Carrito vacío u horario inválido"
+)
+@ApiResponse(
+        responseCode = "404",
+        description = "Profesional no encontrado"
+)
+@ApiResponse(
+        responseCode = "409",
+        description = "Horario ocupado o superpuesto"
+)
+public ResponseEntity<CarritoResponse> confirmarCarrito(
+        @AuthenticationPrincipal BaseUsuario actor
+) {
+    return ResponseEntity.ok(
+            carritoService.confirmarCarrito(actor)
+    );
+}   
 }
