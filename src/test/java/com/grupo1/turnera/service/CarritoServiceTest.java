@@ -68,8 +68,8 @@ class CarritoServiceTest {
     void deberiaCrearElCarritoConElPrimerTurnoYCalcularElFinDesdeLaAgenda() {
         Paciente paciente = paciente(2L);
         Doctor doctor = medico(1L);
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
         when(turnoService.validarSlotDisponible(doctor, INICIO)).thenReturn(INICIO.plusMinutes(30));
         when(carritoRepository.findByPacienteId(2L)).thenReturn(Optional.empty());
         when(carritoRepository.saveAndFlush(any(Carrito.class))).thenAnswer(invocation -> {
@@ -99,8 +99,8 @@ class CarritoServiceTest {
         Paciente paciente = paciente(2L);
         Doctor doctor = medico(1L);
         Carrito carrito = carritoCon(paciente, item(10L, doctor, INICIO));
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
         when(turnoService.validarSlotDisponible(doctor, INICIO)).thenReturn(INICIO.plusMinutes(30));
         when(carritoRepository.findByPacienteId(2L)).thenReturn(Optional.of(carrito));
 
@@ -113,8 +113,8 @@ class CarritoServiceTest {
     void deberiaPropagarLasReglasDeLaReservaSiElHorarioEstaOcupado() {
         Paciente paciente = paciente(2L);
         Doctor doctor = medico(1L);
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(doctor));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(doctor));
         when(turnoService.validarSlotDisponible(doctor, INICIO))
                 .thenThrow(new TurnoNoDisponibleException(1L, INICIO));
 
@@ -128,8 +128,8 @@ class CarritoServiceTest {
         Paciente paciente = paciente(2L);
         Doctor inactivo = medico(1L);
         inactivo.setActivo(false);
-        when(pacienteRepository.findById(2L)).thenReturn(Optional.of(paciente));
-        when(doctorRepository.findById(1L)).thenReturn(Optional.of(inactivo));
+        when(pacienteRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(paciente));
+        when(doctorRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(inactivo));
 
         assertThatThrownBy(() -> carritoService.agregarItem(agregar(1L, INICIO), paciente))
                 .isInstanceOf(RecursoNoEncontradoException.class);
@@ -163,28 +163,53 @@ class CarritoServiceTest {
         assertThat(carritoService.obtenerCarritos(admin())).hasSize(2);
     }
 
-    @Test
-    void deberiaQuitarUnItemSoloDelCarritoPropio() {
-        Paciente duenio = paciente(2L);
-        ItemCarrito item = item(10L, medico(1L), INICIO);
-        Carrito carrito = carritoCon(duenio, item, item(11L, medico(1L), INICIO.plusMinutes(30)));
-        when(itemCarritoRepository.findById(10L)).thenReturn(Optional.of(item));
+@Test
+void deberiaQuitarUnItemSoloDelCarritoPropio() {
 
-        assertThatThrownBy(() -> carritoService.quitarItem(10L, paciente(3L)))
-                .isInstanceOf(AccessDeniedException.class);
+    Paciente duenio = paciente(2L);
 
-        when(carritoRepository.saveAndFlush(carrito)).thenReturn(carrito);
-        CarritoResponse response = carritoService.quitarItem(10L, duenio);
-        assertThat(response.items()).extracting(itemResponse -> itemResponse.id()).containsExactly(11L);
-    }
+    ItemCarrito item = item(10L, medico(1L), INICIO);
 
-    @Test
-    void deberiaLanzar404SiElItemNoExiste() {
-        when(itemCarritoRepository.findById(99L)).thenReturn(Optional.empty());
+    Carrito carrito = carritoCon(
+            duenio,
+            item,
+            item(11L, medico(1L), INICIO.plusMinutes(30))
+    );
 
-        assertThatThrownBy(() -> carritoService.quitarItem(99L, paciente(2L)))
-                .isInstanceOf(RecursoNoEncontradoException.class);
-    }
+    when(itemCarritoRepository.findPacienteIdByItemId(10L))
+            .thenReturn(Optional.of(2L));
+
+    when(pacienteRepository.findByIdForUpdate(2L))
+            .thenReturn(Optional.of(duenio));
+
+    when(itemCarritoRepository.findById(10L))
+            .thenReturn(Optional.of(item));
+
+    assertThatThrownBy(() ->
+            carritoService.quitarItem(10L, paciente(3L))
+    ).isInstanceOf(AccessDeniedException.class);
+
+    when(carritoRepository.saveAndFlush(carrito))
+            .thenReturn(carrito);
+
+    CarritoResponse response =
+            carritoService.quitarItem(10L, duenio);
+
+    assertThat(response.items())
+            .extracting(itemResponse -> itemResponse.id())
+            .containsExactly(11L);
+}
+
+@Test
+void deberiaLanzar404SiElItemNoExiste() {
+
+    when(itemCarritoRepository.findPacienteIdByItemId(99L))
+            .thenReturn(Optional.empty());
+
+    assertThatThrownBy(() ->
+            carritoService.quitarItem(99L, paciente(2L))
+    ).isInstanceOf(RecursoNoEncontradoException.class);
+}
 
     private AgregarItemCarritoRequest agregar(Long doctorId, LocalDateTime inicio) {
         return new AgregarItemCarritoRequest(new UsuarioReferencia(doctorId), inicio);
