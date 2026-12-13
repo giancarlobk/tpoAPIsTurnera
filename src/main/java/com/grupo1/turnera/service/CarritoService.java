@@ -252,16 +252,55 @@ public CarritoResponse confirmarCarrito(BaseUsuario actor) {
 }
     
     // delete: quita un ítem del carrito y devuelve el carrito actualizado.
-    @Transactional
-    public CarritoResponse quitarItem(Long itemId, BaseUsuario actor) {
-        exigirRol(actor, Rol.PACIENTE, Rol.ADMIN);
-        ItemCarrito item = itemCarritoRepository.findById(itemId)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Ítem del carrito", itemId));
-        Carrito carrito = item.getCarrito();
-        validarDueno(carrito, actor);
-        carrito.getItems().removeIf(actual -> actual.getId().equals(itemId));
-        return CarritoResponse.fromEntity(carritoRepository.saveAndFlush(carrito));
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CarritoResponse quitarItem(
+        Long itemId,
+        BaseUsuario actor
+) {
+    exigirRol(actor, Rol.PACIENTE, Rol.ADMIN);
+
+    Long pacienteId = itemCarritoRepository
+            .findPacienteIdByItemId(itemId)
+            .orElseThrow(() ->
+                    new RecursoNoEncontradoException(
+                            "Ítem del carrito", itemId
+                    )
+            );
+
+    if (actor.getRol() != Rol.ADMIN
+            && !pacienteId.equals(actor.getId())) {
+        throw new AccessDeniedException(
+                "No tiene permisos sobre este carrito"
+        );
     }
+
+    pacienteRepository.findByIdForUpdate(pacienteId)
+            .orElseThrow(() ->
+                    new RecursoNoEncontradoException(
+                            "Paciente", pacienteId
+                    )
+            );
+
+    ItemCarrito item = itemCarritoRepository
+            .findById(itemId)
+            .orElseThrow(() ->
+                    new RecursoNoEncontradoException(
+                            "Ítem del carrito", itemId
+                    )
+            );
+
+    Carrito carrito = item.getCarrito();
+
+    validarDueno(carrito, actor);
+
+    carrito.getItems().removeIf(
+            actual -> actual.getId().equals(itemId)
+    );
+
+    return CarritoResponse.fromEntity(
+            carritoRepository.saveAndFlush(carrito)
+    );
+}
 
     private void validarDueno(Carrito carrito, BaseUsuario actor) {
         if (actor.getRol() != Rol.ADMIN && !carrito.getPaciente().getId().equals(actor.getId())) {
